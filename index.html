@@ -1029,24 +1029,21 @@ tr.unit-row:hover>td{background:#f5f7fa}
           <div class="selected-dramas-area" id="selectedDramasArea" style="display:none">
             <div class="selected-dramas-title" style="display:flex;align-items:center;margin-bottom:12px">
               <span>已选短剧</span>
-              <a href="#" class="add-time-btn" onclick="openTargetingDrawer();return false" style="margin-left:12px;font-size:13px">一键分配定向包</a>
-              <a href="#" class="add-time-btn" onclick="clearAllTargeting();return false" style="margin-left:8px;font-size:13px;color:#ff4d4f">清空定向包</a>
-              <a href="#" class="add-time-btn" onclick="clearAllDramas();return false" style="margin-left:8px;font-size:13px;color:#ff4d4f">清空短剧</a>
+              <a href="#" class="add-time-btn" onclick="clearAllDramas();return false" style="margin-left:12px;font-size:13px;color:#ff4d4f">清空短剧</a>
             </div>
-            <div style="color:#909399;font-size:13px;margin-bottom:8px">已选预上线短剧时，该短剧排期必填；已上线短剧留空=立即投放；时间按东八区填写</div>
             <div id="selectedDramasList"></div>
           </div>
         </div></div>
       </div>
         </div>
         <div id="dpTargetingSection">
-        <div class="form-group-title">定向与排期</div>
+        <div class="form-group-title" id="dpTargetingTitle">定向与排期</div>
         <div class="form-item">
           <label>定向包分配</label>
           <div class="form-control"><div id="dpTargetingRows" style="display:flex;flex-direction:column;gap:8px;width:100%"></div>
-          <div style="color:var(--text-secondary);font-size:12px;margin-top:4px">按圈剧语言分行，每行分别指定 Meta 与 TikTok 的定向包；留空表示该语言不投这个渠道</div></div>
+          <div id="dpTargetingHint" style="color:var(--text-secondary);font-size:12px;margin-top:4px">按圈剧语言分行，每行分别指定 Meta 与 TikTok 的定向包；留空表示该语言不投这个渠道</div></div>
         </div>
-        <div class="form-item">
+        <div class="form-item" id="dpScheduleItem">
           <label>排期</label>
           <div class="form-control"><div class="input-group">
             <input type="datetime-local" class="input-text" id="dpFixedTime" style="width:210px">
@@ -1720,7 +1717,7 @@ const mockMaterialPackages=[
 // ==================== 短剧包（媒体无关） ====================
 const mockDramaPackages=[
   {id:901,name:'繁花全语种-规则圈选',status:'启用',ruleMode:'rule',langs:[],onlineFrom:'',onlineTo:'',firstFrom:'',firstTo:'',metrics:[],timeWindow:'d7',metricLogic:'and',langTargeting:{'':{Meta:'tp1',TikTok:''}},scheduleTime:'',summary:'按规则 · 不限语言 · 定向:不限→Meta:兴趣标签 · 即刻投放',created:'2026-05-16',updated:'2026-06-20'},
-  {id:902,name:'手选-三体/狂飙',status:'启用',ruleMode:'list',dramaKeys:['L0002-狂飙-狂飙-简体中文','L0004-三体-三体-简体中文'],langs:[],metrics:[],timeWindow:'d7',metricLogic:'and',summary:'手选清单 · 2 部短剧',created:'2026-05-24',updated:'2026-06-22'},
+  {id:902,name:'手选-三体/狂飙',status:'启用',ruleMode:'list',dramaKeys:['L0002-狂飙-狂飙-简体中文','L0004-三体-三体-简体中文'],langs:[],metrics:[],timeWindow:'d7',metricLogic:'and',langTargeting:{'简体中文':{Meta:'tp6',TikTok:''}},summary:'手选清单 · 2 部短剧 · 定向:简体中文→Meta:中文-港澳台',created:'2026-05-24',updated:'2026-06-22'},
   {id:903,name:'多语种-近期上线',status:'停用',ruleMode:'rule',langs:['简体中文','泰语'],onlineFrom:'2026-05-01',onlineTo:'',firstFrom:'',firstTo:'',metrics:[{metric:'cac',operator:'<=',values:['50']},{metric:'sub_rate',operator:'between',values:['3','8']}],timeWindow:'d7',metricLogic:'and',langTargeting:{'简体中文':{Meta:'tp6',TikTok:''},'泰语':{Meta:'',TikTok:'tt1'}},scheduleTime:'2026-07-01T10:00',summary:'按规则 · 简体中文/泰语 · 近七日 · CAC<=50 且 订阅率 3~8 · 上线时间 2026-05-01 起 · 定向:简体中文→Meta:中文-港澳台、泰语→TikTok:东南亚-短视频活跃 · 排期 2026-07-01 10:00',created:'2026-06-03',updated:'2026-06-24'},
 ];
 
@@ -1845,22 +1842,10 @@ function accountCountsOfRows(){
   });
 }
 function renderDramaRow(dramaKey){
-  const pkgIds=dramaTargetingMap.get(dramaKey)||[];
-  const tags=pkgIds.map(id=>{const tp=mockTargetingPackages.find(t=>t.id===id);return tp?`<span class="drama-targeting-tag">${tp.name}<span class="remove-drama-targeting" data-key="${dramaKey.replace(/"/g,'&quot;')}" data-pkg="${id}">&times;</span></span>`:''}).join('');
-  const none=pkgIds.length===0?'<span class="drama-targeting-none">未分配</span>':'';
   return `<div class="drama-targeting-row">
     <div class="drama-targeting-row-header">
       <span class="drama-targeting-name">${dramaKey}</span>
       <span class="drama-targeting-remove" data-key="${dramaKey.replace(/"/g,'&quot;')}">&times;</span>
-    </div>
-    <div class="drama-targeting-tags">
-      ${none}${tags}
-      <span class="drama-targeting-add" data-key="${dramaKey.replace(/"/g,'&quot;')}" onclick="openTargetingDrawer(this)">+ 选择定向包</span>
-    </div>
-    <div class="drama-schedule-row">
-      <span class="drama-schedule-label">排期（东八区）</span>
-      <input type="datetime-local" class="input-text drama-schedule-input" data-key="${dramaKey.replace(/"/g,'&quot;')}" value="${dramaScheduleMap.get(dramaKey)||''}" style="width:210px;height:28px">
-      <span>留空=立即投放</span>
     </div>
   </div>`;
 }
@@ -2482,8 +2467,11 @@ function dpLangTargetingLangs(){
   }
   return dpSelectedLangs();
 }
-// 语言不限时（规则模式未选语种），定向分配按全部语种逐行列出
-function dpTargetingRowLangs(){const l=dpLangTargetingLangs();return l.length?l:LANGS}
+// 语言不限时（规则模式未选语种），定向分配按全部语种逐行列出；手选清单模式只按已选短剧的语言分行、不做回落
+function dpTargetingRowLangs(){
+  const l=dpLangTargetingLangs();
+  return (l.length||btnVal('#dpRuleModeBtns','mode')==='list')?l:LANGS;
+}
 const DP_MEDIA_COLS=['Meta','TikTok'];
 // 每行语言 → {Meta:定向包id, TikTok:定向包id}；某媒体留空表示该语言不投该渠道
 function dpRow(lang){
@@ -2497,7 +2485,9 @@ function dpTargetingOptionsFor(media,cur){
 }
 function renderDpTargetingRows(){
   const box=document.getElementById('dpTargetingRows');
-  box.innerHTML=dpTargetingRowLangs().map(lang=>{
+  const langs=dpTargetingRowLangs();
+  if(!langs.length){box.innerHTML='<div style="color:var(--text-secondary);font-size:13px">请先添加短剧，分行语言随已选短剧的语言自动生成</div>';return}
+  box.innerHTML=langs.map(lang=>{
     const v=dpRow(lang);
     return `<div class="dp-targeting-row"><span class="dp-targeting-lang">${lang||'不限'}</span>`+
       DP_MEDIA_COLS.map(m=>`<span class="dp-media-label">${m}</span>`+
@@ -2738,15 +2728,6 @@ function addDrama(btn){
   btn.textContent='已添加';btn.disabled=true;
 }
 document.getElementById('selectedDramasList').addEventListener('click',function(e){
-  const removeTag=e.target.closest('.remove-drama-targeting');
-  if(removeTag){
-    const key=removeTag.dataset.key,pkg=removeTag.dataset.pkg;
-    const pkgs=dramaTargetingMap.get(key)||[],i=pkgs.indexOf(pkg);
-    if(i>=0)pkgs.splice(i,1);
-    dramaTargetingMap.set(key,pkgs);
-    renderAllDramaRows();
-    return;
-  }
   const rm=e.target.closest('.drama-targeting-remove');
   if(rm){
     dramaTargetingMap.delete(rm.dataset.key);
@@ -2755,10 +2736,6 @@ document.getElementById('selectedDramasList').addEventListener('click',function(
     renderAllDramaRows();
     return;
   }
-});
-document.getElementById('selectedDramasList').addEventListener('change',function(e){
-  const inp=e.target.closest('.drama-schedule-input');
-  if(inp)dramaScheduleMap.set(inp.dataset.key,inp.value);
 });
 
 // ==================== 表单交互 ====================
@@ -3580,8 +3557,13 @@ function toggleDramaPkgMode(){
   const isRule=btnVal('#dpRuleModeBtns','mode')==='rule';
   document.getElementById('dpRuleFields').style.display=isRule?'':'none';
   document.getElementById('dpListFields').style.display=isRule?'none':'';
-  // 手选清单模式：短剧已逐部指定，定向包分配与排期都不再需要
-  document.getElementById('dpTargetingSection').style.display=isRule?'':'none';
+  // 手选清单模式：定向包分配仍展示，分行语言由已选短剧的语言派生；排期不展示
+  document.getElementById('dpScheduleItem').style.display=isRule?'':'none';
+  document.getElementById('dpTargetingTitle').textContent=isRule?'定向与排期':'定向包';
+  document.getElementById('dpTargetingHint').textContent=isRule
+    ?'按圈剧语言分行，每行分别指定 Meta 与 TikTok 的定向包；留空表示该语言不投这个渠道'
+    :'按已选短剧的语言分行，随短剧增减实时刷新；每行分别指定 Meta 与 TikTok 的定向包，留空表示该语言不投这个渠道';
+  refreshDramaTargetingOptions();
   resetDramaPreview();
 }
 function initMaterialPkg(p){
@@ -4305,7 +4287,9 @@ function submitPkgDrawer(){
     if(data.ruleMode==='list'){
       if(dramaTargetingMap.size===0){alert('手选清单模式下请至少添加一部短剧');return}
       data.dramaKeys=Array.from(dramaTargetingMap.keys());
-      data.summary=`手选清单 · ${data.dramaKeys.length} 部短剧`;
+      data.langTargeting=Object.fromEntries(dpTargetingRowLangs().map(l=>[l,dpRow(l)]).filter(r=>r[1].Meta||r[1].TikTok));
+      const listDirText=dpTargetingText();
+      data.summary=`手选清单 · ${data.dramaKeys.length} 部短剧`+(listDirText==='未设置'?'':' · 定向:'+listDirText);
     }else{
       data.scheduleTime=document.getElementById('dpFixedTime').value;
       data.langTargeting=Object.fromEntries(dpTargetingRowLangs().map(l=>[l,dpRow(l)]).filter(r=>r[1].Meta||r[1].TikTok));
